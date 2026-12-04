@@ -8,6 +8,41 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## Unreleased
 
+### Changed
+
+- Update to base version [`4.2.3`](https://github.com/slsfi/digital-edition-frontend-ng/releases/tag/4.2.3) from upstream, original repository.
+
+
+
+## [4.2.3] – 2026-12-04
+
+### Changed
+
+- Deps: update `@angular/core` to 22.3.2. ([4aa9332](https://github.com/slsfi/digital-edition-frontend-ng/commit/4aa933248585352b0833bcc582eab2d8ddf5b290))
+- Deps: update `@ionic/angular` and `@ionic/angular-server` to 9.0.15. ([1753f8a](https://github.com/slsfi/digital-edition-frontend-ng/commit/1753f8a4dbe9112dd64692e06307ecd3e9b80e00))
+- Deps: update `dom-serializer` to 3.2.0. ([bb56977](https://github.com/slsfi/digital-edition-frontend-ng/commit/bb56977d6011221579a11fd6f4828017bc70d981))
+- Deps: update `domutils` to 4.1.1. ([637d63f](https://github.com/slsfi/digital-edition-frontend-ng/commit/637d63fde5f1dd227162c76039f349f9a3b144a1))
+- Deps: update `marked` to 18.4.0. ([e59a7b3](https://github.com/slsfi/digital-edition-frontend-ng/commit/e59a7b308afcbb5730bd01e33156686f168197a5))
+- Deps: update transitive dependencies. ([97b6004](https://github.com/slsfi/digital-edition-frontend-ng/commit/97b60041ec1b375c2501c884cf420eda00acfcde))
+
+
+
+## [4.2.2] – 2026-11-25
+
+### Changed
+
+- Update `nginx` to 1.30.8. ([75a21dd](https://github.com/slsfi/digital-edition-frontend-ng/commit/75a21dd067b5fd1aaff6893004e28f2e1a8eb77e))
+- Deps: update `@ionic/angular` and `@ionic/angular-server` to 9.0.13. ([90cbeb2](https://github.com/slsfi/digital-edition-frontend-ng/commit/90cbeb287d8eeb10cb37a2c9fa0b2b4afd58ff62))
+- Deps: update `marked` to 18.3.0. ([60cac81](https://github.com/slsfi/digital-edition-frontend-ng/commit/60cac8190cbbf38917a9b97fcc50b8d3d9b5c39d))
+- Deps (dev): update `@types/node` to 24.19.4. ([7bc8a85](https://github.com/slsfi/digital-edition-frontend-ng/commit/7bc8a853f446e286c5d8358e8c405985272566a3), [6360faf](https://github.com/slsfi/digital-edition-frontend-ng/commit/6360faf9eeb6e562d60259efb0f9b3544972159f))
+- Deps (dev): update `vitest` to 5.1.2. ([9940131](https://github.com/slsfi/digital-edition-frontend-ng/commit/9940131a9152f52e0286ad5b9968624fd0cb6ba0))
+
+### Fixed
+
+- Show the current footnote in tooltips and info overlays when different texts or columns reuse a footnote ID. ([73521f7](https://github.com/slsfi/digital-edition-frontend-ng/commit/73521f74551287fa2844af0cf83038ad364f6b42))
+- Use the current person reference's uncertainty and historical figure labels in tooltips. ([1ea3f32](https://github.com/slsfi/digital-edition-frontend-ng/commit/1ea3f3261d0ad51ad69dbc2377f5f42dfc4083cb))
+- Add example of customising `--article-blockquote-accent-rgb` in `global-overrides.scss`. ([616f127](https://github.com/slsfi/digital-edition-frontend-ng/commit/616f12770216bab4db7ac139fbd9fe66fdd978c5))
+
 
 
 ## [4.2.1-production.1] – 2026-11-23
@@ -1996,7 +2031,9 @@ siteLogoDimensions: {
 
 
 
-[unreleased]: https://github.com/slsfi/digital-edition-frontend-ng/compare/4.2.1...HEAD
+[unreleased]: https://github.com/slsfi/digital-edition-frontend-ng/compare/4.2.3...HEAD
+[4.2.3]: https://github.com/slsfi/digital-edition-frontend-ng/compare/4.2.2...4.2.3
+[4.2.2]: https://github.com/slsfi/digital-edition-frontend-ng/compare/4.2.1...4.2.2
 [4.2.1]: https://github.com/slsfi/digital-edition-frontend-ng/compare/4.2.0...4.2.1
 [4.2.0]: https://github.com/slsfi/digital-edition-frontend-ng/compare/4.1.1...4.2.0
 [4.1.1]: https://github.com/slsfi/digital-edition-frontend-ng/compare/4.1.0...4.1.1
