@@ -8,10 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## Unreleased
 
+
+
+## [4.2.3-production.1] – 2026-12-04
+
 ### Changed
 
-- Update to base version [`4.2.3`](https://github.com/slsfi/digital-edition-frontend-ng/releases/tag/4.2.3) from upstream, original repository.
-- Change backend API to `https://vonwright-api.sls.fi/digitaledition`.
+- Update to base version [`4.2.3`](https://github.com/slsfi/digital-edition-frontend-ng/releases/tag/4.2.3) from upstream, original repository. ([cfab500](https://github.com/slsfi/topelius-frontend/commit/cfab500c5137cba41ba1344b08d7942ec9c703ed))
+- Change backend API to `https://vonwright-api.sls.fi/digitaledition`. ([c15ae31](https://github.com/slsfi/topelius-frontend/commit/c15ae31a80fca276c3ab01bd4c2bed6eacef42d1))
 
 
 
@@ -2119,6 +2123,7 @@ siteLogoDimensions: {
 [1.0.1]: https://github.com/slsfi/digital-edition-frontend-ng/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/slsfi/digital-edition-frontend-ng/releases/tag/v1.0.0
 
+[4.2.3-production.1]: https://github.com/slsfi/vonwright-frontend/compare/4.2.1-production.1...4.2.3-production.1
 [4.2.1-production.1]: https://github.com/slsfi/vonwright-frontend/compare/4.1.0-production.1...4.2.1-production.1
 [4.1.0-production.1]: https://github.com/slsfi/vonwright-frontend/compare/4.0.0-production.1...4.1.0-production.1
 [4.0.0-production.1]: https://github.com/slsfi/vonwright-frontend/compare/3.1.1-production.1...4.0.0-production.1
