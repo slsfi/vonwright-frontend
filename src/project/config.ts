@@ -5,7 +5,7 @@ export const config: Config = {
     siteURLOrigin: "https://vonwright.sls.fi",
     projectNameDB: "vonwright",
     projectId: 6,
-    backendBaseURL: "https://api.sls.fi/digitaledition",
+    backendBaseURL: "https://vonwright-api.sls.fi/digitaledition",
     alternateFacsimileBaseURL: "",
     i18n: {
       languages: [

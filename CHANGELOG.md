@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ### Changed
 
 - Update to base version [`4.2.3`](https://github.com/slsfi/digital-edition-frontend-ng/releases/tag/4.2.3) from upstream, original repository.
+- Change backend API to `https://vonwright-api.sls.fi/digitaledition`.
 
 
 
