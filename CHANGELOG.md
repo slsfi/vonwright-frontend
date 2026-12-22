@@ -11,15 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ### Changed
 
 - Update to base version [`4.3.1`](https://github.com/slsfi/digital-edition-frontend-ng/releases/tag/4.3.1) from upstream, original repository.
-
-
-
-## [4.2.3-production.1] – 2026-12-04
-
-### Changed
-
-- Update to base version [`4.2.3`](https://github.com/slsfi/digital-edition-frontend-ng/releases/tag/4.2.3) from upstream, original repository. ([cfab500](https://github.com/slsfi/topelius-frontend/commit/cfab500c5137cba41ba1344b08d7942ec9c703ed))
-- Change backend API to `https://vonwright-api.sls.fi/digitaledition`. ([c15ae31](https://github.com/slsfi/topelius-frontend/commit/c15ae31a80fca276c3ab01bd4c2bed6eacef42d1))
+- Nginx: set real IP from trusted upstream proxy.
 
 
 
@@ -89,6 +81,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Limit Express's one-year cache to JavaScript, CSS and font files at the browser root or directly under `media/`. Cache files under `/svg/` for one day and use Express's default revalidation policy for other files without a specific cache rule. ([c012a5e](https://github.com/slsfi/digital-edition-frontend-ng/commit/c012a5e506bcb2cf0eb7f2ee9206877f3edbf478), [f19de7b](https://github.com/slsfi/digital-edition-frontend-ng/commit/f19de7b86ea6f27a59fb83b5c479c828d73b7c17))
 - Return HTTP 400 instead of 500 when Angular rejects a malformed path, host or protocol while converting an incoming SSR request. ([cce3454](https://github.com/slsfi/digital-edition-frontend-ng/commit/cce345468648845c13f8044127c0fca259d91e84))
 - Fall back to the default one-minute SSR rate-limit window when `SSR_RATE_LIMIT_WINDOW_MS` exceeds Node's timer maximum of `2147483647` milliseconds. ([ad8c8e8](https://github.com/slsfi/digital-edition-frontend-ng/commit/ad8c8e8508c213f252abfbe92543aa8cf796a7f7))
+
+
+
+## [4.2.3-production.1] – 2026-12-04
+
+### Changed
+
+- Update to base version [`4.2.3`](https://github.com/slsfi/digital-edition-frontend-ng/releases/tag/4.2.3) from upstream, original repository. ([cfab500](https://github.com/slsfi/topelius-frontend/commit/cfab500c5137cba41ba1344b08d7942ec9c703ed))
+- Change backend API to `https://vonwright-api.sls.fi/digitaledition`. ([c15ae31](https://github.com/slsfi/topelius-frontend/commit/c15ae31a80fca276c3ab01bd4c2bed6eacef42d1))
 
 
 
