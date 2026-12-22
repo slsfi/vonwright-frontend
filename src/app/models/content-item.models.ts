@@ -1,6 +1,10 @@
+import type { ImageDimensions } from '@models/image-metadata.models';
+
+
 export class ContentItem {
   id: string;
   imageAltText?: string;
+  imageDimensions?: ImageDimensions;
   imageURL?: string;
   title: string;
   type: string;

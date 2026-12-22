@@ -312,6 +312,7 @@ div.tei {
         padding: 0 0.7em 0 0;
         text-align: right;
         text-decoration: none;
+        white-space: nowrap;
 
         &:hover:not(.disable-hover) {
           text-decoration: underline;
@@ -1198,9 +1199,9 @@ div.tei {
 
   /* The footnote indicator */
   span.footnoteindicator {
+    cursor: pointer;
     font-size: 0.83em;
     line-height: 0.5em;
     vertical-align: super;
-    cursor: pointer;
   }
 }

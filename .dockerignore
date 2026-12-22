@@ -6,6 +6,7 @@ node_modules
 tmp
 src/app/app.routes.generated.ts
 src/app/app.routes.server.generated.ts
+src/project/data/image-metadata.generated.ts
 
 # VCS and CI metadata (not needed to build/run the app)
 .git

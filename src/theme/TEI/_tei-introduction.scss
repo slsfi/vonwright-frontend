@@ -49,8 +49,23 @@ page-introduction div.tei {
     margin: 2em 0;
   }
 
-  span.footnoteindicator {
+  span.footnoteindicator,
+  ol.footnotesList li.footnoteItem a.footnoteReference span {
+    // cursor, font-size, line-height, and vertical-align defined in _tei-common.scss
+    background-color: #f5f5f5;
+    border: 1px solid #c7c7c7;
+    border-bottom-color: #afafaf;
+    border-radius: 3px 3px 3px 3px;
+    box-shadow: 0px 1px 1px rgba(0, 0, 0, 0.1);
     color: var(--default-link-color);
+    font-size: 0.75em;
+    margin: 0 0.2em;
+    padding: 1px 0.5em 2px;
+
+    &:hover {
+      border-color: #afafaf;
+      text-decoration: underline;
+    }
   }
 
   .est_figure_graphic {

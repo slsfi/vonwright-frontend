@@ -10,6 +10,7 @@
  *   - Rejection of empty SSR content, protected SSR content, and unexpected redirects.
  *   - Expected permanent redirects require the correct status and Location header.
  *   - Explicit Host/proxy headers through both HTTP request implementations.
+ *   - Rejection of missing, incorrect or duplicate security headers, X-Powered-By and nginx version disclosure.
  *   - Code-owned RegExp checks and literal-only JSON case-file validation.
  *
  * Creates a temporary local HTTP server and JSON fixtures, and invokes the smoke
@@ -78,6 +79,8 @@ async function main() {
   // headers cannot hide a broken default-language or proxy-origin contract.
   const server = http.createServer((req, res) => {
     res.setHeader('Content-Type', 'text/html');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Vary', 'User-Agent');
     if (req.url === '/redirect') {
       res.writeHead(302, { Location: '/rendered' });
@@ -90,7 +93,21 @@ async function main() {
       res.end();
     } else if (req.url === '/shell') {
       res.end(csrHtml);
+    } else if (req.url === '/exposed-headers') {
+      res.removeHeader('X-Content-Type-Options');
+      res.removeHeader('Referrer-Policy');
+      res.setHeader('X-Powered-By', 'Express');
+      res.setHeader('Server', 'nginx/1.30.0');
+      res.end(ssrHtml);
+    } else if (req.url === '/duplicate-headers') {
+      res.appendHeader('X-Content-Type-Options', 'nosniff');
+      res.appendHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+      res.end(ssrHtml);
+    } else if (req.url === '/wrong-referrer-policy') {
+      res.setHeader('Referrer-Policy', 'unsafe-url');
+      res.end(ssrHtml);
     } else {
+      res.setHeader('Server', 'nginx');
       res.end(ssrHtml + `<p>${req.headers.host}</p>`);
     }
   });
@@ -110,6 +127,23 @@ async function main() {
     });
     assert.equal(forwarded.passed, true);
     console.log('PASS: raw HTTP checks reject redirects/shells and preserve explicit proxy Host headers');
+
+    for (const headers of [undefined, { Host: 'edition.example' }]) {
+      const exposed = await runTest(baseUrl, 5000, { ...testCase, route: '/exposed-headers', headers });
+      assert.equal(exposed.passed, false);
+      assert.ok(exposed.errors.some(error => error.includes('X-Powered-By')));
+      assert.ok(exposed.errors.some(error => error.includes('nginx version')));
+      assert.ok(exposed.errors.some(error => error.includes('X-Content-Type-Options')));
+      assert.ok(exposed.errors.some(error => error.includes('Referrer-Policy')));
+      const duplicate = await runTest(baseUrl, 5000, { ...testCase, route: '/duplicate-headers', headers });
+      assert.equal(duplicate.passed, false);
+      assert.ok(duplicate.errors.some(error => error.includes('X-Content-Type-Options')));
+      assert.ok(duplicate.errors.some(error => error.includes('Referrer-Policy')));
+      const wrongPolicy = await runTest(baseUrl, 5000, { ...testCase, route: '/wrong-referrer-policy', headers });
+      assert.equal(wrongPolicy.passed, false);
+      assert.ok(wrongPolicy.errors.some(error => error.includes('Referrer-Policy')));
+    }
+    console.log('PASS: response checks verify nosniff and referrer policy headers and reject server version disclosure');
 
     const redirectCase = {
       name: 'Permanent redirect', route: '/permanent-redirect', renderMode: 'none',

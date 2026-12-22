@@ -1,7 +1,7 @@
 import { Component, DestroyRef, LOCALE_ID, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { IonCol, IonGrid, IonRow, IonSpinner } from '@ionic/angular';
+import { IonSpinner } from '@ionic/angular';
 import { catchError, forkJoin, from, map, mergeMap, Observable, of, switchMap, toArray } from 'rxjs';
 
 import { config } from '@config';
@@ -12,6 +12,7 @@ import { ContentItem } from '@models/content-item.models';
 import { ParentChildPagePathPipe } from '@pipes/parent-child-page-path.pipe';
 import { CollectionCoverService } from '@services/collection-cover.service';
 import { CollectionsService } from '@services/collections.service';
+import { getImageDimensions } from 'src/app/utils/image-metadata';
 
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -21,7 +22,7 @@ import { CollectionsService } from '@services/collections.service';
   selector: 'content-grid',
   templateUrl: './content-grid.component.html',
   styleUrls: ['./content-grid.component.scss'],
-  imports: [IonCol, IonGrid, IonRow, IonSpinner, RouterLink, ParentChildPagePathPipe]
+  imports: [IonSpinner, RouterLink, ParentChildPagePathPipe]
 })
 export class ContentGridComponent {
   // -----------------------------------------------------------------------------
@@ -70,6 +71,7 @@ export class ContentGridComponent {
           const lastIndex = imageURL?.lastIndexOf('.') ?? -1;
           if (imageURL && lastIndex > -1) {
             item.imageURL = imageURL.substring(0, lastIndex) + '_thumb' + imageURL.substring(lastIndex);
+            item.imageDimensions = getImageDimensions(item.imageURL);
           }
         });
         return items;

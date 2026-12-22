@@ -74,6 +74,7 @@ Thumbs.db
 /public/static-html/collection-toc/*
 !/public/static-html/collection-toc/.gitkeep
 
-# Generated route artifacts
+# Generated build inputs
 /src/app/app.routes.generated.ts
 /src/app/app.routes.server.generated.ts
+/src/project/data/image-metadata.generated.ts

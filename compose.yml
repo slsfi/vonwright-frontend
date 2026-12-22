@@ -1,14 +1,14 @@
 services:
   nginx:
-    image: docker.io/library/nginx:1.30.8
+    image: docker.io/library/nginx:1.30.9
     depends_on:
       - web
     ports:
       - 2090:80
     restart: unless-stopped
     volumes:
-      - browser-static:/static
-      - ./nginx.conf:/etc/nginx/conf.d/default.conf
+      - browser-static:/static:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
   web:
     build:
       context: .

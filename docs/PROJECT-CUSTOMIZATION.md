@@ -68,7 +68,7 @@ Keep a fork's settings and styles in `src/project/`, and its static files in `pu
 | --- | --- |
 | [`angular.json`](../angular.json) | Configure the edition's build locales. |
 | [`compose.yml`](../compose.yml) | Select the fork's published image/tag and an available host port for nginx on the deployment server. |
-| [`nginx.conf`](../nginx.conf) | Set the default locale, optional compression of SSR HTML, and proxy buffers for the edition's response sizes. |
+| [`nginx.conf`](../nginx.conf) | Configure the default locale, client IP forwarding, optional compression of SSR HTML, and proxy buffers for the edition's response sizes. |
 | [`package.json`](../package.json) | Set the edition's package name, version, description, homepage, and development start scripts for its locales. Keep lockfile metadata synchronized. |
 | [`README.md`](../README.md) | Describe the forked edition project, its website, maintainers, and project-specific setup. Replace the base-app introduction and examples. |
 | `public/assets/{images,files,ebooks,fonts}/` | Add or replace public edition assets. Keep URLs such as `assets/images/...` in configuration and templates. |
@@ -219,7 +219,7 @@ In `src/project/config.ts`, `app.prebuild.featureBasedRoutes` defaults to `false
 
 The filtering rules use menu flags and related content settings. For example, the ebook route requires both `component.mainSideMenu.items.ebooks` and at least one `ebooks` entry; search remains included when either its side-menu item or the top-menu search button is enabled. Custom top-level routes without a filtering rule remain included. Route filtering is not an authorization mechanism.
 
-`npm run build:ssr` generates the route artifacts before building. During development, the browser uses the canonical routes, so check the production build to verify that inactive routes were omitted. `npm start` and `npm run start:fi` generate server-rendering metadata before serving; after changing feature/auth configuration while a server is running, run `npm run generate-routes` and restart the development server. Generate routes first when invoking Angular build/serve commands directly.
+`npm run build:ssr` generates the route artifacts before building. During development, the browser uses the canonical routes, so check the production build to verify that inactive routes were omitted. `npm start` and `npm run start:fi` generate server-rendering metadata before serving. After changing feature/auth configuration, restart the development server. Run `npm run generate-build-data` first when invoking Angular build/serve commands directly.
 
 The generated route files are build outputs. Do not edit them to customize the edition. Changes to route declarations or to the filtering rules are source development, documented in [route-generation internals](DEVELOPMENT.md#feature-based-route-generation).
 
@@ -233,10 +233,10 @@ The fork's root [`README.md`](../README.md) should describe the edition rather t
 
 Update `name`, `description`, and `homepage` in [`package.json`](../package.json) for the edition. Set `version` according to the edition's release/build naming described in [deployment](DEPLOYMENT.md#building). Keep `package-lock.json` in sync: use `npm version --no-git-tag-version <release-tag>` for release versions, or `npm install --package-lock-only` after changing package identity metadata.
 
-Adjust the development `start` scripts to the locales/configurations selected in [internationalization](#internationalization). Keep the route-generation lifecycle hook paired with every start script. For example, if the fork defines an `en` build configuration, its default launcher can be:
+Adjust the development `start` scripts to the locales/configurations selected in [internationalization](#internationalization). Pair each start script with a hook that generates routes and local image dimensions. For example, a fork with an `en` build configuration can use this launcher.
 
 ```json
-"prestart": "npm run generate-routes",
+"prestart": "npm run generate-build-data",
 "start": "ng serve --configuration=development,en"
 ```
 
@@ -248,10 +248,20 @@ In [`compose.yml`](../compose.yml), set `services.web.image` to the fork's publi
 
 ### SSR and proxy settings
 
-Review these options in [`src/project/config.ts`](../src/project/config.ts) against the edition's deployed proxy chain:
+Review the settings in [`src/project/config.ts`](../src/project/config.ts) against the edition's deployed proxy chain.
 
-- `app.ssr.trustProxyHops` (default: `2`): maximum number of trusted proxy hops when resolving the client IP for SSR rate limiting. Use `2` for `HAProxy -> nginx -> Node`, `1` for `nginx -> Node`, and `0` when clients connect directly to Node. Adjust the value if the proxy chain is longer.
-- `app.ssr.trustedProxyAddresses` (default: `["loopback", "linklocal", "uniquelocal"]`): trusted proxy IPs/subnets, using Express's named ranges, individual addresses, or CIDRs. Set this to the actual trusted proxy addresses; include public proxy IPs explicitly when needed. Both the hop limit and address list apply to the forwarded client-IP chain. An empty address list or zero hops disables proxy trust.
+`app.ssr.trustProxyHops` (default `2`) limits how many proxy hops Express trusts when resolving the client IP for SSR rate limiting. Express starts with the direct connection to Node and works right to left through `X-Forwarded-For`.
+
+| Deployment | `X-Forwarded-For` received by Express | `trustProxyHops` |
+| --- | --- | --- |
+| HAProxy → nginx → Node with the default nginx configuration | `client, HAProxy` | `2` |
+| HAProxy → nginx → Node with [nginx resolving the client IP](#client-ip-forwarding) in v4.x | `client, client` | `2` |
+| nginx → Node without an upstream proxy | `client` | `1` |
+| Clients connect directly to Node | Ignore forwarded headers | `0` |
+
+`app.ssr.trustedProxyAddresses` defaults to `["loopback", "linklocal", "uniquelocal"]`. Restrict it to the proxies Express needs to trust using [Express's named ranges](https://expressjs.com/en/guide/behind-proxies/), individual addresses, or CIDRs. Both the hop limit and address list apply. An empty address list or zero hops disables proxy trust.
+
+For local testing, you can use the production image with Compose or run it directly with the published port bound to loopback (`-p 127.0.0.1:4201:4201`). The hop limit is a maximum. When Node receives no `X-Forwarded-For` header, Express uses the socket peer's address.
 
 The immediate proxy connecting to Node must be trusted for Node to accept `X-Forwarded-Host` and `X-Forwarded-Proto`. Trusted upstream proxies must overwrite client-supplied origin headers before forwarding requests. Check that rendered canonical and Open Graph URLs use the edition's public `app.siteURLOrigin`, including its intended HTTPS scheme.
 
@@ -261,31 +271,42 @@ Runtime rate-limit overrides and additional SSR hostnames are documented under [
 
 [`nginx.conf`](../nginx.conf) controls static-file serving and the proxy to the Node SSR server. Compose mounts it into the nginx container. Review the following settings for the edition, and validate changes with `docker compose exec nginx nginx -t` before reloading or restarting nginx. See [nginx in production](DEVELOPMENT.md#nginx-in-production) for the architecture and [deployment](DEPLOYMENT.md#deployment) for rollout procedures.
 
+#### Client IP forwarding
+
+To use the client IP in nginx access logs, first confirm that the trusted upstream proxy always writes the actual client IP as the last address in `X-Forwarded-For`. Without an upstream proxy, leave both directives commented out.
+
+For **v4.x** deployments behind HAProxy, uncomment `set_real_ip_from` and `real_ip_header` at the top of [`nginx.conf`](../nginx.conf) and replace `192.0.2.1` with HAProxy's source IP as seen by nginx. Keep the existing `X-Forwarded-For` directive in `@backend` and the default `trustProxyHops` of `2`. No app image rebuild is needed.
+
+For requests from the configured proxy, the [nginx real IP module](https://nginx.org/en/docs/http/ngx_http_realip_module.html) sets `$remote_addr` to the client IP. [`$proxy_add_x_forwarded_for`](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#var_proxy_add_x_forwarded_for) then appends that address to the header. Seeing the client IP twice is expected in v4.x. Express still resolves the same client IP for rate limiting.
+
 #### Default locale
 
-Set `$default_locale` to the emitted subpath of the edition's configured default language. For example:
+Set `$default_locale` to the `angular.json` subpath for the language selected by `app.i18n.defaultLanguage` in `src/project/config.ts`. For an edition with English at `/en/`, use the following setting.
 
 ```nginx
 set $default_locale en;
 ```
 
-nginx uses this value to find unprefixed static files and root `/robots.txt` and `/sitemap.txt` in the default locale's browser directory. It must agree with `app.i18n.defaultLanguage` in `src/project/config.ts` and the locale's `subPath` in `angular.json`; see [internationalization](#internationalization).
+nginx serves `/robots.txt` and `/sitemap.txt` from this directory. For other unprefixed static files, nginx checks the requested path first and then the default locale's directory. See [internationalization](#internationalization).
+
+With `en` as the default, `/assets/images/banner.jpg` and `/en/assets/images/banner.jpg` use the same one-day cache policy. Unprefixed bundles and fonts such as `/media/font-HASH.woff2` also use the default locale and retain the one-year immutable policy. Keep files that can change without a filename change under `public/assets/`. An explicit locale prefix never falls back to another locale for these files.
 
 #### Compression
 
-The base configuration enables `gzip_static on` to serve precompressed `.gz` files created by `npm run compress`; Docker runs that command after building. This does not compress dynamic SSR responses. See [nginx's precompressed-file documentation](https://nginx.org/en/docs/http/ngx_http_gzip_static_module.html).
+The base configuration enables [`gzip_static on`](https://nginx.org/en/docs/http/ngx_http_gzip_static_module.html) to serve precompressed `.gz` files that Docker creates with `npm run compress` after building. It also enables `gzip_vary on` so caches distinguish compressed and uncompressed responses. If your fork already sets `gzip_vary` in the same `server` block, keep only one copy when merging.
 
-To compress rendered HTML as nginx sends it, enable `gzip` and start with compression level `1` in the `server` block. Add `gzip_vary on` so caches distinguish responses by accepted encoding:
+With [`gzip_proxied any`](https://nginx.org/en/docs/http/ngx_http_gzip_module.html#gzip_proxied), nginx can serve gzip responses even when an upstream proxy sends a `Via` header. The client must still accept gzip.
+
+On-the-fly compression of server-rendered HTML is disabled by default. To enable it, uncomment these two lines in the `server` block of [`nginx.conf`](../nginx.conf).
 
 ```nginx
 gzip on;
 gzip_comp_level 1;
-gzip_vary on;
 ```
 
-This reduces transferred HTML at the cost of compression work in nginx. HTML is included automatically; `gzip_types` is used to add other response types. The existing `gzip_proxied` setting limits compression when an upstream proxy sends a `Via` request header; review its conditions for the deployment, or use `gzip_proxied any` to allow all such requests. See the [nginx gzip directives](https://nginx.org/en/docs/http/ngx_http_gzip_module.html).
+nginx includes `text/html` automatically. Use [`gzip_types`](https://nginx.org/en/docs/http/ngx_http_gzip_module.html#gzip_types) only for additional response types.
 
-Check that a large SSR page returns `Content-Encoding: gzip` through the production proxy chain when the client accepts gzip.
+Check that a large SSR page returns `Content-Encoding: gzip` through the production proxy chain when the client accepts gzip. Verify that `Vary` includes both `Accept-Encoding` and `User-Agent`.
 
 #### Proxy buffers for large SSR responses
 
@@ -303,6 +324,10 @@ The [Topelius fork](https://github.com/slsfi/topelius-frontend/blob/production/n
 ## Public assets and crawler documents
 
 Add edition files under `public/assets/` and reference their public URL rather than their source location. For example, `public/assets/images/banner.jpg` is referenced as `assets/images/banner.jpg`, not `public/assets/images/banner.jpg`. Angular copies public files into each emitted locale's browser output. Locale-prefixed asset requests use that locale's copy; unprefixed requests use the configured default locale.
+
+`npm start`, `npm run start:fi` and `npm run build:ssr` read image dimensions under `public/assets/images/` automatically. The content grid uses the dimensions of each local `_thumb` file to reserve space while it loads. Keep supplying the same originals and thumbnails. Remote, missing or unreadable files keep their existing URLs and render without dimension attributes.
+
+After adding, replacing or removing images during development, run `npm run generate-image-metadata` or restart the development server. The generated `src/project/data/image-metadata.generated.ts` is ignored by Git. It is independent of `collection-covers.ts` and requires no backend requests. Custom launchers that only generate routes still work, but skip refreshing the image dimensions.
 
 Replace [`public/favicon.ico`](../public/favicon.ico) for the edition's favicon. Both the current `favicon.ico` URL and the compatibility `assets/icon/favicon.ico` URL are emitted from that file. Font selection and source references are covered in the [theming guide](THEMING.md).
 

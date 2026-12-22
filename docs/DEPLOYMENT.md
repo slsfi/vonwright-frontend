@@ -29,7 +29,7 @@ For example, if the base app is on version `1.0.2`, the release targets the `pro
 
 The Docker images built this way are pushed to and stored in the [GitHub Container Registry][ghcr_docs].
 
-The production build command `npm run build:ssr` runs route generation and one integrated `@angular/build:application` build for the browser and server. Route filtering follows the settings described in [project customization](PROJECT-CUSTOMIZATION.md#feature-based-route-generation).
+The production build command `npm run build:ssr` generates routes and local image dimensions, then runs one integrated `@angular/build:application` build for the browser and server. Route filtering follows the settings described in [project customization](PROJECT-CUSTOMIZATION.md#feature-based-route-generation).
 
 The integrated application build emits browser files under `dist/app/browser/<locale subPath>` and the ESM runtime at `dist/app/server/server.mjs`. `npm run serve:ssr` starts it on port 4201 (or `PORT`). Browser CSR shells are named `index.csr.html`. Docker and benchmarks use the canonical npm command; emitted locales and their URL subpaths are configured in `angular.json`.
 
@@ -116,7 +116,7 @@ After starting the containers, check the edition's locale-prefixed and unprefixe
 
 The web container accepts these environment variables. Set overrides through its Compose `environment` settings and recreate the app container to apply them:
 
-- `SSR_RATE_LIMIT_WINDOW_MS` (default: `60000`): length of the dynamic-render rate-limit window in milliseconds.
+- `SSR_RATE_LIMIT_WINDOW_MS` sets the dynamic-render rate-limit window in milliseconds. Use an integer from `1` through `2147483647`, the [maximum supported by the in-memory store](https://express-rate-limit.mintlify.app/reference/configuration#windowms). At startup, missing or invalid values fall back to `60000` (one minute).
 - `SSR_RATE_LIMIT_LIMIT` (default: `1200`): maximum dynamic-render requests per resolved client IP during one window. Requests above the limit receive HTTP `429` until the window resets.
 - `NG_ALLOWED_HOSTS`: comma-separated additional hostnames accepted by Angular SSR. Loopback hosts and the hostname from `app.siteURLOrigin` are already allowed.
 

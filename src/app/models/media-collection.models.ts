@@ -13,6 +13,17 @@ export interface MediaCollectionApiResponse {
   title_translation_id: number | null;
 }
 
+export interface MediaCollectionImageApiResponse {
+  collection_id: number;
+  folder: string | null;
+  front?: string | null;
+  back: string | null;
+  title: string | null;
+  media_title_translation: string | null;
+  description: string | null;
+  subject_name: string | null;
+}
+
 export interface MediaCollection {
   description?: string;
   id: number;

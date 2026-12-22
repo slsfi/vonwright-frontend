@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## Unreleased
 
+### Changed
+
+- Update to base version [`4.3.1`](https://github.com/slsfi/digital-edition-frontend-ng/releases/tag/4.3.1) from upstream, original repository.
+
 
 
 ## [4.2.3-production.1] – 2026-12-04
@@ -16,6 +20,75 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - Update to base version [`4.2.3`](https://github.com/slsfi/digital-edition-frontend-ng/releases/tag/4.2.3) from upstream, original repository. ([cfab500](https://github.com/slsfi/topelius-frontend/commit/cfab500c5137cba41ba1344b08d7942ec9c703ed))
 - Change backend API to `https://vonwright-api.sls.fi/digitaledition`. ([c15ae31](https://github.com/slsfi/topelius-frontend/commit/c15ae31a80fca276c3ab01bd4c2bed6eacef42d1))
+
+
+
+## [4.3.1] – 2026-12-22
+
+### Changed
+
+- Use `MediaCollectionImageApiResponse` to type the images returned by `getSingleMediaCollection()` and consumed by the media collection page. ([7a98477](https://github.com/slsfi/digital-edition-frontend-ng/commit/7a984773965dfeed633c7d7941fb92011677bc92))
+
+### Fixed
+
+- Extend footnote marker styling to footnote lists in v1 TEI styles. ([43975fc](https://github.com/slsfi/digital-edition-frontend-ng/commit/43975fc42d789a9a1ce3b6f88a4d6b7f9639bc08))
+- Prevent footnote markers with trailing spaces from wrapping in Firefox in both v1 and v2 TEI footnote lists. ([ac3783e](https://github.com/slsfi/digital-edition-frontend-ng/commit/ac3783e23ecd3d89e3e981db33ed1ee9db432621))
+
+
+
+## [4.3.0] – 2026-12-18
+
+> [!NOTE]
+> This minor release includes important security hardening for the nginx and Express servers.
+>
+> When merging this release, project forks should pay particular attention to these two items.
+>
+> - Retain their own `backendBaseURL`.
+> - If using custom development launchers, replace `npm run generate-routes` with `npm run generate-build-data` in their `prestart` and `prestart:<locale>` scripts in `package.json` to enable automatic image dimensions during development.
+
+### Added
+
+- Custom CSS variable `--article-toc-level-2-font-weight` for setting the font weight of level 2 items in article table of contents. Defaults to bold. ([e2545e0](https://github.com/slsfi/digital-edition-frontend-ng/commit/e2545e0f9afb1e0696f2d1447b5154c5bfb05edb), [57b834c](https://github.com/slsfi/digital-edition-frontend-ng/commit/57b834c247b28bac7bec518fc5169da8fe00a313))
+- A commented example in `nginx.conf` and [instructions for forwarding the client IP](docs/PROJECT-CUSTOMIZATION.md#client-ip-forwarding) from a trusted upstream proxy. The default proxy settings are unchanged. ([5fac7c1](https://github.com/slsfi/digital-edition-frontend-ng/commit/5fac7c15339388b6bd1ad563506c82ce4d3dc674))
+- A plan for [HTTP method restrictions](docs/TODO.md#http-method-restrictions-in-v500) and [stricter proxy protocol handling](docs/TODO.md#x-forwarded-proto-handling-in-v500) in the next major release. ([60b904a](https://github.com/slsfi/digital-edition-frontend-ng/commit/60b904adeb1f194dd62ac34e4b8dfb7d58e39981))
+- Three SSR smoke tests for `HtmlParserService` covering inline illustration visibility, caption and tooltip markup, and image paths for gallery illustrations and doodles in reading texts. ([e54feea](https://github.com/slsfi/digital-edition-frontend-ng/commit/e54feea3982a917d07ed628dc7be026c13f156bc))
+- Proposals in [`docs/TODO.md`](docs/TODO.md#prebuilt-collection-tocs-and-dedicated-toc-pages) for prebuilding collection TOCs as hierarchical and flattened JSON, adding dedicated TOC pages and prerendering those pages after the UI redesign. ([f620717](https://github.com/slsfi/digital-edition-frontend-ng/commit/f6207170b985f91be6f4c451198f19f3c1d3630c))
+
+### Changed
+
+- Base app `backendBaseURL` changed to `https://topelius-api.sls.fi/digitaledition` in project config because `https://api.sls.fi` has been closed. Project forks must not adopt this change, but rather retain their configured `backendBaseURL`. ([9d218b7](https://github.com/slsfi/digital-edition-frontend-ng/commit/9d218b74fd766fdb653688c59589275c5a2b1533))
+- Improve footnote marker styling in Markdown texts and collection introductions. ([968d074](https://github.com/slsfi/digital-edition-frontend-ng/commit/968d0747ff01fd0469b2aada710dfcdb873fc1f0), [e3922c8](https://github.com/slsfi/digital-edition-frontend-ng/commit/e3922c87b45b4f40a7253468a3ac2d4e8d6c954b))
+- Let the content grid add columns on wide screens and fit four cards per row in a 900px home page grid. ([8363189](https://github.com/slsfi/digital-edition-frontend-ng/commit/8363189eda1c35ecbebe642b131dab858ec6e408))
+- Reserve space for lazy-loaded content grid thumbnails using local image dimensions read at build time. ([f909860](https://github.com/slsfi/digital-edition-frontend-ng/commit/f909860b7d908b173378fd0b2e759d9474df41b6), [a39c5c3](https://github.com/slsfi/digital-edition-frontend-ng/commit/a39c5c31b735b61a9097860774e97f2c45714183))
+  - Forks with custom development launchers should replace `npm run generate-routes` with `npm run generate-build-data` in their `prestart` and `prestart:<locale>` scripts in `package.json` to enable automatic image dimensions during development.
+- Hide the nginx version in the `Server` header and nginx error pages, and disable Express's `X-Powered-By` response header. ([ada13f2](https://github.com/slsfi/digital-edition-frontend-ng/commit/ada13f23298f8cc1d18eb5a06bdb0dc281688149))
+- Send `X-Content-Type-Options: nosniff` from nginx and Express to prevent MIME type sniffing. The updated `nginx.conf` requires nginx 1.29.3 or later for header inheritance. ([2f3243f](https://github.com/slsfi/digital-edition-frontend-ng/commit/2f3243f829013445c9861f3074e55782f724e6f3))
+- Set `Referrer-Policy: strict-origin-when-cross-origin` in nginx and Express to keep page paths and query strings out of cross-origin referrers. ([6c1307d](https://github.com/slsfi/digital-edition-frontend-ng/commit/6c1307dc9a11456992c22e9d6f6c7b42b111c1a8))
+- Mount the shared `browser-static` volume and `nginx.conf` read-only in the nginx container. The `web` container retains read-write access to `browser-static`. ([55564de](https://github.com/slsfi/digital-edition-frontend-ng/commit/55564de9a71a249f735517c71d9c9f9612e34847))
+- Configure nginx to declare UTF-8 in the `Content-Type` header for HTML and other supported text responses. ([e4a9da6](https://github.com/slsfi/digital-edition-frontend-ng/commit/e4a9da6ab2ed4c6f15fd06144b37193390caa6c8))
+- Enable `gzip_vary on` in nginx so caches distinguish compressed and uncompressed responses. Set `gzip_proxied any` to allow gzip for requests with a `Via` header regardless of cache policy. Remove the redundant `gzip_types text/html` line from `nginx.conf`. ([bc73513](https://github.com/slsfi/digital-edition-frontend-ng/commit/bc735137e3e9e2eba6e5a73edbcbe6d4145661f3))
+- Stop adding the unused `X-NginX-Proxy` header to requests that nginx forwards to Express. ([2fb2a50](https://github.com/slsfi/digital-edition-frontend-ng/commit/2fb2a50cda091dbd3c4dc6a37f25ef0dff92d3cf))
+- Simplify caching for `/robots.txt` and `/sitemap.txt` in nginx to a single `Cache-Control: no-store` header and remove the redundant `Expires` header. ([d341ff7](https://github.com/slsfi/digital-edition-frontend-ng/commit/d341ff7a591544c7db5baeff4d5cf3e535708afe))
+- Cache `favicon.ico` for one day in both nginx and Express, with or without a locale prefix. ([f19de7b](https://github.com/slsfi/digital-edition-frontend-ng/commit/f19de7b86ea6f27a59fb83b5c479c828d73b7c17))
+- Update `nginx` to 1.30.9. ([f93bff4](https://github.com/slsfi/digital-edition-frontend-ng/commit/f93bff44d47cc45e8d46757b95bb3043531b59bf))
+- Deps: update `@angular/cli` to 22.3.2 and `@angular/core` to 22.3.4. ([2ac1210](https://github.com/slsfi/digital-edition-frontend-ng/commit/2ac12105ba23dbb3585cb2b89c2098bf1099823f), [8da4c86](https://github.com/slsfi/digital-edition-frontend-ng/commit/8da4c860cc020af487374e7b5a3ab659eaff18cd))
+- Deps: update `@ionic/angular` and `@ionic/angular-server` to 9.1.1. ([8a00335](https://github.com/slsfi/digital-edition-frontend-ng/commit/8a0033592c772b5b9f1ee4261c17a6da14255bfe))
+- Deps: update `domutils` to 4.1.2. ([dca775f](https://github.com/slsfi/digital-edition-frontend-ng/commit/dca775fc504049fbe7818e8b7f020bef17d0b972))
+- Deps: update `express-rate-limit` to 8.7.6. ([4c55d90](https://github.com/slsfi/digital-edition-frontend-ng/commit/4c55d909d66d094b6a7395f42d1a12ea858cf66a))
+- Deps: update `marked` to 18.4.2. ([debc113](https://github.com/slsfi/digital-edition-frontend-ng/commit/debc11360e700b53d6739aa95b52ca9361abb089))
+- Deps (dev): update `@types/node` to 24.19.5. ([939f9c0](https://github.com/slsfi/digital-edition-frontend-ng/commit/939f9c04bfd7850299dc12715e00388beb1e0a83))
+- Deps (dev): update `jsdom` to 31.3.0. ([06e793e](https://github.com/slsfi/digital-edition-frontend-ng/commit/06e793e45761060c7e600be728100ac32069f5e2))
+- Deps: update transitive dependencies. ([c4f8ebd](https://github.com/slsfi/digital-edition-frontend-ng/commit/c4f8ebdf066509868522fa9c3a5f1ffd5641b3f6))
+
+### Fixed
+
+- Add top margin to dateline preceded by byline in hgroup in TEI v2 styles. ([6ddeb30](https://github.com/slsfi/digital-edition-frontend-ng/commit/6ddeb301166182657f83945824b7342d81bdf2be))
+- Prevent Express's default error handler from exposing stack traces in production SSR builds when `NODE_ENV` is unset or set to a non-production value. ([c455a61](https://github.com/slsfi/digital-edition-frontend-ng/commit/c455a618d0d0255fea4ed6694a1cbf87a79aeacc))
+- Fix nginx 404s for unprefixed font URLs under `/media/` and apply the same cache policies to static assets, bundles and fonts with or without a locale prefix. ([35de742](https://github.com/slsfi/digital-edition-frontend-ng/commit/35de74224d9fb3b704a22e6d40e3c1ac7b950845))
+- Return 404 directly from Express for missing JavaScript and CSS files and all missing files under `/assets/` and `/svg/`, avoiding Angular rendering and SSR rate-limit usage. ([0baf090](https://github.com/slsfi/digital-edition-frontend-ng/commit/0baf090e047fe42c3cbebdd80aac5deef6e13bbd))
+- Limit Express's one-year cache to JavaScript, CSS and font files at the browser root or directly under `media/`. Cache files under `/svg/` for one day and use Express's default revalidation policy for other files without a specific cache rule. ([c012a5e](https://github.com/slsfi/digital-edition-frontend-ng/commit/c012a5e506bcb2cf0eb7f2ee9206877f3edbf478), [f19de7b](https://github.com/slsfi/digital-edition-frontend-ng/commit/f19de7b86ea6f27a59fb83b5c479c828d73b7c17))
+- Return HTTP 400 instead of 500 when Angular rejects a malformed path, host or protocol while converting an incoming SSR request. ([cce3454](https://github.com/slsfi/digital-edition-frontend-ng/commit/cce345468648845c13f8044127c0fca259d91e84))
+- Fall back to the default one-minute SSR rate-limit window when `SSR_RATE_LIMIT_WINDOW_MS` exceeds Node's timer maximum of `2147483647` milliseconds. ([ad8c8e8](https://github.com/slsfi/digital-edition-frontend-ng/commit/ad8c8e8508c213f252abfbe92543aa8cf796a7f7))
 
 
 
@@ -2036,7 +2109,9 @@ siteLogoDimensions: {
 
 
 
-[unreleased]: https://github.com/slsfi/digital-edition-frontend-ng/compare/4.2.3...HEAD
+[unreleased]: https://github.com/slsfi/digital-edition-frontend-ng/compare/4.3.1...HEAD
+[4.3.1]: https://github.com/slsfi/digital-edition-frontend-ng/compare/4.3.0...4.3.1
+[4.3.0]: https://github.com/slsfi/digital-edition-frontend-ng/compare/4.2.3...4.3.0
 [4.2.3]: https://github.com/slsfi/digital-edition-frontend-ng/compare/4.2.2...4.2.3
 [4.2.2]: https://github.com/slsfi/digital-edition-frontend-ng/compare/4.2.1...4.2.2
 [4.2.1]: https://github.com/slsfi/digital-edition-frontend-ng/compare/4.2.0...4.2.1

@@ -23,7 +23,7 @@ import { GalleryThumbImageComponent } from '@components/gallery-thumb-image/gall
 import { config } from '@config';
 import { ReferenceDataModal } from '@modals/reference-data/reference-data.modal';
 import { GalleryItem } from '@models/gallery-item-models';
-import { MediaCollection } from '@models/media-collection.models';
+import { MediaCollection, MediaCollectionImageApiResponse } from '@models/media-collection.models';
 import { FullscreenImageViewerModal } from '@modals/fullscreen-image-viewer/fullscreen-image-viewer.modal';
 import { TrustHtmlPipe } from '@pipes/trust-html.pipe';
 import { DocumentHeadService } from '@services/document-head.service';
@@ -277,7 +277,7 @@ export class MediaCollectionPage implements OnDestroy, OnInit {
     this.mediaCollectionService.getSingleMediaCollection(mediaCollectionID, this.activeLocale).pipe(
       takeUntilDestroyed(this.destroyRef)
     ).subscribe(
-      (galleryItems: any[]) => {
+      galleryItems => {
         this.galleryData.set(this.getTransformedGalleryData(galleryItems, true));
         this.resolveGalleryThumbURLs();
         this.setFilterOptionsAndApplyActiveFilters();
@@ -344,10 +344,13 @@ export class MediaCollectionPage implements OnDestroy, OnInit {
     });
   }
 
-  private getTransformedGalleryData(galleryItems: MediaCollection[], singleGallery = false): GalleryItem[] {
+  private getTransformedGalleryData(
+    galleryItems: MediaCollection[] | MediaCollectionImageApiResponse[],
+    singleGallery = false
+  ): GalleryItem[] {
     const galleryItemsList: GalleryItem[] = [];
     if (galleryItems?.length) {
-      galleryItems.forEach((gallery: MediaCollection) => {
+      galleryItems.forEach(gallery => {
         const galleryItem = new GalleryItem(gallery);
         const urlStart = `${this.apiEndPoint}/${this.projectName}/gallery/get/${galleryItem.collectionID}/`;
 

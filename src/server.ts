@@ -6,7 +6,7 @@ import {
   writeResponseToNodeResponse
 } from '@angular/ssr/node';
 import express from 'express';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -55,6 +55,14 @@ const defaultLocale = getDefaultServerLocale(locales, defaultLanguage);
 
 // Create the Express app here so its setup, Angular handler, and listener stay together.
 export const app = express();
+app.disable('x-powered-by');
+// Keep stack traces out of production error responses even when NODE_ENV is unset.
+if (environment.production) {
+  app.set('env', 'production');
+}
+
+// The rate limiter's in-memory store uses Node's setInterval, which takes a signed 32-bit delay.
+const maxRateLimitWindowMs = 2 ** 31 - 1;
 
 // Serve static files and probes before limiting requests that reach the Angular handler.
 configureSsrMiddleware(app, {
@@ -62,7 +70,7 @@ configureSsrMiddleware(app, {
   defaultLocale,
   trustProxyHops: getInt(config.app?.ssr?.trustProxyHops, 2, 0),
   trustedProxyAddresses: config.app?.ssr?.trustedProxyAddresses ?? ['loopback', 'linklocal', 'uniquelocal'],
-  rateLimitWindowMs: getInt(process.env['SSR_RATE_LIMIT_WINDOW_MS'], 60_000, 1),
+  rateLimitWindowMs: getInt(process.env['SSR_RATE_LIMIT_WINDOW_MS'], 60_000, 1, maxRateLimitWindowMs),
   rateLimitLimit: getInt(process.env['SSR_RATE_LIMIT_LIMIT'], 1200, 1)
 });
 
@@ -71,10 +79,18 @@ app.use(async (req, res, next) => {
   // Mobile and desktop SSR output differs. Retain this header for Express fall-through/errors
   // as well as on Angular's response below, whose headers can replace Express's headers.
   res.vary('User-Agent');
+  // Angular rejects malformed request paths, hosts and protocols during conversion.
+  // Keep this separate so rendering failures still reach Express's error handler.
+  let request: Request;
   try {
-    // Adapt the sanitized Node request to Angular's Web Request API. Internally
-    // prefix unlocalized URLs with the default locale while preserving the browser URL.
-    const request = createWebRequestFromNodeRequest(req, proxyHeaders);
+    request = createWebRequestFromNodeRequest(req, proxyHeaders);
+  } catch {
+    res.sendStatus(400);
+    return;
+  }
+
+  try {
+    // Internally prefix unlocalized URLs with the default locale while preserving the browser URL.
     const url = localizedRuntime ? localizeRequestUrl(new URL(request.url), locales, defaultLocale) : new URL(request.url);
 
     // Keep Angular's document location and SEO URLs on the public origin, including
@@ -135,6 +151,13 @@ export function configureSsrMiddleware(app: express.Express, options: SsrMiddlew
   const trustAddress = app.get('trust proxy fn') as (address: string) => boolean;
   app.set('trust proxy', (address: string, hop: number) => hop < options.trustProxyHops && trustAddress(address));
 
+  // Set response headers before static files, probes, rate limiting and Angular.
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+  });
+
   // Only trusted immediate peers may supply the forwarded host/protocol used by our
   // origin helper and Angular. Express resolves client IPs through its trust function;
   // Angular filters other forwarding headers according to trustProxyHeaders.
@@ -186,9 +209,9 @@ export function configureSsrMiddleware(app: express.Express, options: SsrMiddlew
 /**
  * Creates the static-file and probe middleware for one locale's browser output.
  *
- * Existing files, missing known static extensions, missing static HTML, and DevTools probes
- * return before Angular rendering. Unmatched application routes, including ebook PDF paths, fall
- * through to the next handler. Mount this router at the locale's URL prefix.
+ * Serve existing files and return early for missing static files and DevTools probes.
+ * Application routes, including ebook PDF paths, fall through to the next handler.
+ * Mount this router at the locale's URL prefix.
  *
  * @param browserFolder Locale browser directory containing the files to serve.
  * @returns A router retaining the public-file, asset, and hashed-output cache policies.
@@ -196,28 +219,27 @@ export function configureSsrMiddleware(app: express.Express, options: SsrMiddlew
 function staticFiles(browserFolder: string): express.Router {
   const router = express.Router();
 
-  // Serve generated static HTML with a one-day cache, without directory indexes or redirects.
-  router.use('/static-html', express.static(join(browserFolder, 'static-html'), {
-    maxAge: '1d', index: false, redirect: false
-  }));
+  // These files can change without a new filename. Match nginx's one-day cache.
+  router.get('/favicon.ico', express.static(browserFolder, { maxAge: '1d' }));
+  for (const directory of ['static-html', 'assets', 'svg']) {
+    router.use('/' + directory, express.static(join(browserFolder, directory), {
+      maxAge: '1d', index: false, redirect: false
+    }));
+  }
 
   // Missing static HTML must return here so Angular's wildcard 404 page is not bootstrapped.
   router.use('/static-html', (_req, res) => res.status(404).send('File not found'));
 
-  // Unversioned public files must be revalidated rather than cached for a year.
-  router.get(['/robots.txt', '/sitemap.txt', '/favicon.ico'], express.static(browserFolder, { maxAge: 0 }));
+  // Match nginx's long-lived bundles and fonts at the locale root or under media/.
+  router.get(/^\/(?:media\/)?[^/]+\.(?:js|css|woff2?|ttf|otf|eot)$/,
+    express.static(browserFolder, { maxAge: '1y', index: false, redirect: false }));
 
-  // Public assets may change without filename hashes, so retain their shorter one-day cache.
-  router.use('/assets', express.static(join(browserFolder, 'assets'), {
-    maxAge: '1d', index: false, redirect: false
-  }));
+  // Keep Express's default revalidation behavior for other files.
+  router.use(express.static(browserFolder, { index: false, redirect: false }));
 
-  // Other browser output is intended to be hashed and can use long-term caching.
-  router.use(express.static(browserFolder, { maxAge: '1y', index: false, redirect: false }));
-
-  // Missing images, fonts, media, PDFs, and similar files should return a fast 404
-  // without reaching Angular or consuming SSR limiter capacity.
+  // Missing static files should return 404 without rendering or consuming SSR quota.
   const staticExtensions = new Set([
+    '.js', '.css',
     '.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.avif', '.ico',
     '.woff', '.woff2', '.ttf', '.otf', '.eot',
     '.mp4', '.webm', '.mp3', '.wav', '.ogg', '.pdf', '.txt'
@@ -230,6 +252,11 @@ function staticFiles(browserFolder: string): express.Router {
       res.status(404).send('File with ' + ext + ' extension not found');
       return;
     }
+    // These directories contain only static files, including files without extensions.
+    if (pathname.startsWith('/assets/') || pathname.startsWith('/svg/')) {
+      res.status(404).send('File not found');
+      return;
+    }
     next();
   });
 
@@ -240,15 +267,16 @@ function staticFiles(browserFolder: string): express.Router {
 
 /**
  * Reads an integer from a config value or environment-variable string.
- * Missing, invalid, fractional, or below-minimum values use the supplied fallback.
+ * Missing, invalid, fractional, or out-of-range values use the supplied fallback.
  *
  * @param value Raw setting to convert to a number.
  * @param fallback Default used when the setting is absent or invalid.
  * @param minimum Smallest accepted integer, inclusive.
+ * @param maximum Largest accepted integer, inclusive. Defaults to no upper bound.
  * @returns The validated integer or fallback.
  */
-function getInt(value: unknown, fallback: number, minimum: number): number {
+function getInt(value: unknown, fallback: number, minimum: number, maximum = Infinity): number {
   if (value === undefined || value === null || value === '') return fallback;
   const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed >= minimum ? parsed : fallback;
+  return Number.isInteger(parsed) && parsed >= minimum && parsed <= maximum ? parsed : fallback;
 }

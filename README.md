@@ -51,7 +51,7 @@ The local Angular CLI from `node_modules` is used by the npm scripts.
 
 #### Development Server
 
-To generate route metadata and serve the Swedish application with development SSR and automatic source updates, run:
+To generate route and image metadata and serve the Swedish application with development SSR and automatic source updates, run:
 
 ```
 npm run start
@@ -61,7 +61,7 @@ Open your browser on http://localhost:4200/. Use `npm run start:fi` for Finnish.
 
 #### Production Server-Side Rendered App
 
-To generate route metadata and build the production browser and server bundles for the configured locales, run:
+To generate route and image metadata and build the production browser and server bundles for the configured locales, run:
 
 ```
 npm run build:ssr

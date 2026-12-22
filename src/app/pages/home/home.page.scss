@@ -122,8 +122,10 @@ ion-content.portrait-mode::part(scroll) {
 	}
 
 	.content-grid-wrapper {
+		// Give the query container a width even when the presentation text is empty.
+		display: grid;
+		grid-template-columns: minmax(0, var(--content-grid-max-width, var(--text-content-max-width, 750px)));
 		margin: 0 auto 3rem auto;
-		max-width: var(--content-grid-max-width, var(--text-content-max-width, 750px));
 	}
 
 	.footer {

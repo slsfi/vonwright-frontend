@@ -29,31 +29,51 @@ When updating Angular, compare `src/server.ts`, bootstrap/provider configuration
 
 ## nginx in production
 
-[`compose.yml`](../compose.yml) runs nginx in front of the Node Express server. The containers share the `browser-static` volume: the app's `dist/app/browser/` output is available to nginx at `/static`. nginx serves browser bundles and other static files directly from this volume, keeping those requests out of Node and leaving the app server's resources available for SSR.
+[`compose.yml`](../compose.yml) runs nginx in front of the Node Express server. The `web` container has read-write access to the shared `browser-static` volume at `dist/app/browser/`. nginx mounts that volume at `/static` and [`nginx.conf`](../nginx.conf) at `/etc/nginx/conf.d/default.conf`, both read-only. nginx serves browser bundles and other static files directly from the volume, leaving the app server's resources available for SSR.
+
+Express sets `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin` before serving any responses. nginx hides the upstream copies and sends each header once on all responses, including static files and errors. [`add_header_inherit merge`](https://nginx.org/en/docs/http/ngx_http_headers_module.html#add_header_inherit) keeps both headers in locations that set their own `Cache-Control` headers.
 
 ### Static routing and caching
 
-[`nginx.conf`](../nginx.conf) gives different file types different cache policies:
+[`nginx.conf`](../nginx.conf) applies the same cache policy to the following assets with or without a locale prefix. For unprefixed assets, nginx checks the requested path first and then the default locale's directory. An explicit locale selects only that locale's copy. Neither form redirects the browser.
 
-- Hashed JavaScript, CSS, and fonts receive a one-year cache lifetime with `immutable`. Their filenames change when their content changes.
-- Unversioned files under `/<locale>/assets/`, `/<locale>/static-html/`, and `/<locale>/svg/` receive a one-day cache lifetime.
-- Root `/robots.txt` and `/sitemap.txt` are served from the default locale's browser directory with caching disabled.
+| Unprefixed URL | Locale-prefixed URL | Cache policy |
+| --- | --- | --- |
+| `/favicon.ico` | `/sv/favicon.ico` | One day |
+| `/assets/images/cover.jpg` | `/sv/assets/images/cover.jpg` | One day, also for files under `static-html/` and `svg/` |
+| `/main-HASH.js` | `/sv/main-HASH.js` | One year, immutable |
+| `/styles-HASH.css` | `/sv/styles-HASH.css` | One year, immutable |
+| `/media/font-HASH.woff2` | `/sv/media/font-HASH.woff2` | One year, immutable |
 
-The long-cache location covers `.js` and `.css` files directly under a locale prefix, plus fonts under `media/`. Its `(media/)?` part is optional: both `/sv/chunk-HASH.js` and `/sv/media/font-HASH.woff2` match. The application builder emits browser JavaScript as `.js`, including lazy-loaded chunks. The `.mjs` files belong to the Node server build under `dist/app/server/`, outside the shared browser volume.
+The order of the regex locations matters. Match the unversioned directories before the bundle and font rules so `/assets/theme.css` keeps the one-day policy. Match `/media/` before the generic locale pattern so the relative font URLs in an unprefixed stylesheet resolve under the default locale. The long-cache rules assume versioned filenames for JavaScript, CSS and fonts at the browser root or directly under `media/`. The `.mjs` files belong to the Node server build outside the shared browser volume.
 
-The dedicated static locations return 404 for missing files. For other requests, `try_files $uri /$default_locale$uri @backend` tries the requested path and then the default locale's path before forwarding to Node. This lets unprefixed static URLs use the default locale while application pages reach the SSR handler.
+Missing files in the dedicated static locations return 404 directly from nginx. Root `/robots.txt` and `/sitemap.txt` use the default locale with caching disabled. For other requests, `try_files $uri /$default_locale$uri @backend` checks both paths before forwarding to Node.
 
 ### Precompressed static files
 
 The `compress` script in [`package.json`](../package.json) processes browser output throughout `dist/app/browser/`, creating `.gz` siblings for its included HTML/text, CSS/JavaScript, SVG/icon, and TTF/OTF files of at least 1,300 bytes. It removes compressed copies larger than their originals. WOFF/WOFF2 are already compressed and excluded from the script. Docker runs it after building.
 
-With `gzip_static on`, nginx can answer a request for `/sv/chunk-HASH.js` using `/sv/chunk-HASH.js.gz` when the client accepts gzip and the configured gzip conditions allow it. The URL retains its `.js` extension, so the existing static location and cache policy apply. The location regex does not need to include `.gz`. Dynamic SSR HTML is generated per request and uses on-the-fly compression when enabled. See [nginx's precompressed-file documentation](https://nginx.org/en/docs/http/ngx_http_gzip_static_module.html).
+With [`gzip_static on`](https://nginx.org/en/docs/http/ngx_http_gzip_static_module.html), nginx can answer a request for `/sv/chunk-HASH.js` using `/sv/chunk-HASH.js.gz` when the client accepts gzip and the configured gzip conditions allow it. The URL retains its `.js` extension, so the existing static location and cache policy apply. The location regex does not need to include `.gz`.
+
+[`gzip_proxied any`](https://nginx.org/en/docs/http/ngx_http_gzip_module.html#gzip_proxied) applies the same gzip rules to requests with and without a `Via` header. [`gzip_vary on`](https://nginx.org/en/docs/http/ngx_http_gzip_module.html#gzip_vary) adds `Vary: Accept-Encoding` so caches can distinguish the compressed and uncompressed versions of the same URL.
+
+To verify this, request a bundle that has a `.gz` sibling through nginx with `Accept-Encoding: gzip` and again with `Accept-Encoding: identity`. Repeat both requests with `Via: 1.1 proxy.example`. All four responses should include `Accept-Encoding` in `Vary`. Only the requests accepting gzip should receive `Content-Encoding: gzip`.
+
+With [on-the-fly compression](PROJECT-CUSTOMIZATION.md#compression) enabled, repeat the checks against a large HTML response from an upstream server that sends `Cache-Control: public, max-age=60`. This covers the case where the previous `gzip_proxied` rules skipped compression for cacheable HTML requested through a proxy. Verify that `Vary` also retains Express's `User-Agent` value.
 
 ### SSR request handling
 
-For requests that reach Node, [`src/server.ts`](../src/server.ts) combines the configured hop limit and proxy address list to resolve Express's `req.ip`. Static files and probes return before the limiter; the resolved IP is used to limit dynamic-render requests.
+Production Angular builds set Express's `env` to `production` without changing `process.env.NODE_ENV`. This keeps stack traces in server logs and out of responses from [Express's default error handler](https://expressjs.com/en/guide/error-handling/#the-default-error-handler), even when running `npm run serve:ssr` with `NODE_ENV` unset. Development builds retain Express's default environment selection.
+
+For requests that reach Node, [`src/server.ts`](../src/server.ts) combines the configured hop limit and proxy address list to resolve Express's `req.ip`. The SSR rate limiter uses this address for dynamic requests.
+
+Express serves static files and probes before the limiter. Missing files under `/assets/`, `/svg/` and `/static-html/` return 404 immediately, regardless of extension. The same applies to known static extensions such as `.js` and `.css` elsewhere, except under `/ebook/` where filenames can be application routes. These rules apply with and without a locale prefix.
+
+Express uses the same one-day and one-year cache lifetimes as nginx for the files in the [static routing table](#static-routing-and-caching). Other files, including `index.csr.html`, `robots.txt` and `sitemap.txt`, use the Express static middleware's default `Cache-Control: public, max-age=0`. Both servers serve direct requests for `index.csr.html` as ordinary static files. Angular reads the shell internally for client-rendered routes.
 
 The Express middleware also checks the immediate peer before accepting `X-Forwarded-Host` and `X-Forwarded-Proto`. This is a narrow check of those two origin headers. Express handles the client-IP chain, and Angular filters unsupported forwarding headers, including `Forwarded` and `X-Forwarded-Prefix`. The peer check uses a trust function compiled at startup, with no per-request network lookup or scan of all headers. In the standard `HAProxy -> nginx -> Node` chain, nginx is the immediate peer; the check also protects alternate paths to Node.
+
+After rate limiting, Express returns a generic `400 Bad Request` if Angular's `createWebRequestFromNodeRequest` rejects the incoming request during conversion. Errors during rendering or response writing still go to Express's error handler.
 
 nginx preserves the incoming `X-Forwarded-Proto` from an upstream TLS-terminating proxy, falling back to its own `$scheme` when the header is absent. The [origin helper](../src/app/utils/request-origin.ts) treats `app.siteURLOrigin` as authoritative when the request host matches the configured public host. This keeps canonical and Open Graph URLs on the public HTTPS origin even when an internal hop uses HTTP.
 
@@ -63,13 +83,21 @@ Fork settings belong in the project customization guide: [SSR proxy trust](PROJE
 
 ## Angular development server
 
-`npm start` serves Swedish and `npm run start:fi` serves Finnish on port 4200. Both commands generate route metadata before starting Angular's development server, so they work without pre-existing ignored route outputs. To run both locales at once, choose another port for one server, for example `npm run start:fi -- --port 4202`.
+`npm start` serves Swedish and `npm run start:fi` serves Finnish on port 4200. Both commands run `npm run generate-build-data` to generate routes and [local image dimensions](#local-image-dimensions) before starting Angular's development server. To run both locales at once, choose another port for one server, for example `npm run start:fi -- --port 4202`.
 
 The development server renders through SSR and then starts the browser application. Each server uses one locale with a `/` base href; production's locale-prefixed dispatch is verified separately with `npm run serve:ssr`. Development source maps include TypeScript and SCSS source content.
 
 Angular applies hot updates to component templates/styles and global styles where supported, including `src/project/global-overrides.scss`. Project SCSS is compiled as a global stylesheet rather than copied as a public asset. TypeScript logic changes reload the page. A full reload clears unsaved component state, such as an index search term. See [Angular's HMR guidance](https://angular.dev/tools/cli/build-system-migration#hot-module-replacement).
 
-The browser router uses the canonical `app.routes.ts` during development. Development SSR also consumes generated server-rendering metadata, so run `npm run generate-routes` after changing auth/feature-route configuration or route declarations while a server is running. When invoking `ng serve` directly instead of the npm start commands, generate routes first.
+The browser router uses the canonical `app.routes.ts` during development. Development SSR also consumes generated server-rendering metadata, so run `npm run generate-routes` after changing auth/feature-route configuration or route declarations while a server is running. When invoking `ng serve` directly, run `npm run generate-build-data` first.
+
+### Local image dimensions
+
+[`prebuild-generate-image-metadata.js`](../prebuild-generate-image-metadata.js) uses the build-only `image-size` package to read local image headers under `public/assets/images/`. It writes a sorted map from public paths to display dimensions in `src/project/data/image-metadata.generated.ts`. Unreadable images produce a warning. Run `npm run generate-image-metadata` to refresh only this file.
+
+The `@image-metadata` alias resolves to the generated file or an empty map when it is absent. This keeps tests and existing launchers working on clean checkouts. The grid looks up each final thumbnail URL once, after combining all content sources. Matching ignores query strings and fragments and decodes URL escapes. Both server and browser omit the width and height attributes for unknown images.
+
+Every grid image uses `loading="lazy"` on both the content page and the home page. Intrinsic dimensions reserve space before each download, so the browser can decide which thumbnails to load based on their distance from the viewport.
 
 
 ## Run Docker images locally on Windows
@@ -170,9 +198,11 @@ Use the Angular/Vitest unit suite as the primary automated check, with the scrip
 - `npm run test:ci`: run the full Angular/Vitest unit suite once with jsdom; use this for pre-PR verification.
 - `npm run test:source-encoding`: validate source-file encoding and BOM usage.
 - `npm run test:routes-parser`: verify route parser/generator behavior; run it after changes to `prebuild-generate-routes.js` or generator-facing route syntax in `src/app/app.routes.ts`.
+- `npm run test:image-metadata` checks the image generator against local fixtures, including rotated images and missing or invalid assets.
 - `npm run test:static-collection-menus`: verify that shared non-multilingual TOCs are fetched once, per-locale menu files and sitemap collection URLs are generated, and TOC requests handle retries, large responses, connection reuse and compression; run it after changes to `prebuild-generate-static-collection-menus.js`, `prebuild-generate-sitemap.js`, or shared fetch behavior in `prebuild-common-fns.js`.
+- `npm run test:nginx` checks static routing and cache headers, precompressed bundles, missing files and fallback to Node. It requires a running Docker engine with Compose. The test uses the nginx image from `compose.yml`, temporary files for two locales and a stand-in backend on an isolated loopback port. No application build or running edition is needed.
 - `npm run test:ssr:smoke`: verify selected SSR/CSR responses, SEO/default-language URLs, and missing-static-file behavior against a running SSR app; build and start the app first, or pass `--base-url` to target another running environment.
-- `npm run test:ssr:server`: build SSR, import the middleware from the emitted server entry, and exercise it with a spy in place of Angular. Verify static/probe short-circuits, cache policies, dynamic limiting, locale paths, and trusted-proxy behavior without rendering Angular. The imported entry starts no listener; fixture apps use temporary local HTTP servers.
+- `npm run test:ssr:server` builds SSR and checks the emitted app's production error handling with `NODE_ENV` unset and its HTTP 400 responses to malformed requests. It exercises the middleware with a spy in place of Angular to verify static/probe short-circuits, cache policies, dynamic limiting, locale paths, and trusted-proxy behavior. The tests use temporary local HTTP servers.
 - `npm run test:ssr:checks`: verify that the smoke runner rejects incorrect render modes and redirects, and sends explicit proxy Host headers, using local fixtures without a running app.
 - `npm run test:ssr:benchmark`: verify benchmark request pacing and argument validation, response timings, and auto-start through `serve:ssr`, including an alternate runtime entry, failed startup, interruption, and child-process cleanup, using local fixtures without building the app.
 - `npm run test:ssr:docker`: build/run the local production Docker image and record memory across repeated SSR load/idle cycles; see the [Docker memory check](#repeatable-docker-ssr-memory-check). `npm run test:ssr:docker:checks` verifies argument/URL/sample handling and response validation with local fixtures, without Docker or a build.
@@ -224,6 +254,8 @@ What the smoke test validates per route:
 
 - HTTP status matches the expected result (`200`, `301` for legacy ebook redirects, or `404` for missing files/pages and disabled auth-only routes); redirects are not followed. Redirect cases also require an exact `Location` header through `expectedLocation`.
 - `Content-Type` contains `text/html`.
+- Responses include `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin` exactly once each.
+- Responses omit `X-Powered-By`. When testing through nginx, the `Server` header may contain `nginx` but must omit its version. Use `--base-url` to test the proxy, since the default URL connects directly to Express.
 - SSR responses contain a populated Angular root and the expected content/SEO snippets. CSR responses contain an empty root without server-rendered protected content; public pages remain SSR with auth enabled.
 - Dynamic responses include `Vary: User-Agent`. Missing static files contain no Angular application or SSR rate-limit headers.
 - Unprefixed home requests use the configured default language (Swedish in the base app), regardless of the `Accept-Language` header.
@@ -366,9 +398,9 @@ Build behavior:
 - development builds/serve use `src/app/app.routes.ts` directly (all routes enabled)
 - `npm start` and `npm run start:fi` generate the server-rendering route metadata before starting development SSR
 - production builds replace `src/app/app.routes.ts` with `src/app/app.routes.generated.ts` using Angular `fileReplacements`
-- `build:ssr` runs `generate-routes` explicitly before the production build
+- `build:ssr` runs `generate-build-data` before the production build, including `generate-routes`
 
-If you run Angular CLI build or serve commands directly, run `npm run generate-routes` first.
+If you run Angular CLI build or serve commands directly, run `npm run generate-build-data` first.
 
 Parser smoke tests:
 
@@ -554,6 +586,11 @@ Runtime library for TypeScript containing all of the TypeScript helper functions
 Library for compressing files. Used in `Dockerfile` in a post-build step to create compressed (gzip) versions of static files. It’s configured in the `compress` script in `package.json`.
 
 
+### [`image-size`][npm_image-size] (devDependency)
+
+[`prebuild-generate-image-metadata.js`](../prebuild-generate-image-metadata.js) uses `image-size` to read image dimensions and EXIF orientation from local files under `public/assets/images/` at build time.
+
+
 ### [`ng-extract-i18n-merge`][npm_ng-extract-i18n-merge] (devDependency)
 
 Library for extracting and merging i18n xliff translation files for Angular projects. This library extends the default Angular CLI, and is used to sort the keys in the xliff translation files. Used when running the `extract-i18n` script in `package.json` to create the xliff translation files for the app.
@@ -643,5 +680,6 @@ Cross-cutting future work that should stay visible outside local code comments i
 [npm_rxjs]: https://www.npmjs.com/package/rxjs
 [npm_tslib]: https://www.npmjs.com/package/tslib
 [npm_gzipper]: https://www.npmjs.com/package/gzipper
+[npm_image-size]: https://www.npmjs.com/package/image-size
 [npm_ng-extract-i18n-merge]: https://www.npmjs.com/package/ng-extract-i18n-merge
 [npm_vitest]: https://www.npmjs.com/package/vitest

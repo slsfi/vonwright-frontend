@@ -43,5 +43,5 @@ a {
 }
 
 .article-toc-level-2 {
-  font-weight: bold;
+  font-weight: var(--article-toc-level-2-font-weight, bold);
 }

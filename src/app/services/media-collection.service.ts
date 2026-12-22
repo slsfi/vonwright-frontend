@@ -3,7 +3,12 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 
 import { config } from '@config';
-import { MediaCollection, MediaCollectionApiResponse, toMediaCollection } from '@models/media-collection.models';
+import {
+  MediaCollection,
+  MediaCollectionApiResponse,
+  MediaCollectionImageApiResponse,
+  toMediaCollection
+} from '@models/media-collection.models';
 import { convertNamedEntityTypeForBackend } from '@utility-functions';
 
 
@@ -22,9 +27,9 @@ export class MediaCollectionService {
     );
   }
 
-  getSingleMediaCollection(id: string, language: string): Observable<any> {
+  getSingleMediaCollection(id: string, language: string): Observable<MediaCollectionImageApiResponse[]> {
     const endpoint = `${this.apiURL}/gallery/data/${id}/${language}`;
-    return this.http.get(endpoint);
+    return this.http.get<MediaCollectionImageApiResponse[]>(endpoint);
   }
 
   getNamedEntityOccInMediaColls(entityType: string, entityID: any): Observable<any> {

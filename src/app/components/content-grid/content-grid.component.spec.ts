@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
 import { config } from '@config';
+import { imageMetadata } from '@image-metadata';
 import { CollectionsService } from '@services/collections.service';
 import { collectionCovers } from 'src/project/data/collection-covers';
 import { ContentGridComponent } from './content-grid.component';
@@ -21,7 +22,17 @@ const testCovers = {
   }
 };
 
+const testImages = {
+  'assets/images/first-sv.jpg': { width: 900, height: 1300 },
+  'assets/images/first-sv_thumb.jpg': { width: 300, height: 420 },
+  'assets/images/second-sv.jpg': { width: 700, height: 1100 },
+  'assets/images/Böcker/A B_thumb.webp': { width: 240, height: 320 }
+};
+
 describe('ContentGridComponent collection covers', () => {
+  const originalImages = { ...imageMetadata };
+  let originalArticles: typeof config.articles;
+  let originalEbooks: typeof config.ebooks;
   let originalCollections: typeof config.collections;
   let originalComponent: typeof config.component;
   let originalCovers: typeof collectionCovers;
@@ -29,10 +40,13 @@ describe('ContentGridComponent collection covers', () => {
   const endpoint = `${config.app.backendBaseURL}/${config.app.projectNameDB}/md/`;
 
   beforeEach(async () => {
+    originalArticles = config.articles;
+    originalEbooks = config.ebooks;
     originalCollections = config.collections;
     originalComponent = config.component;
     originalCovers = { 203: collectionCovers[203], 204: collectionCovers[204] };
     Object.assign(collectionCovers, testCovers);
+    Object.assign(imageMetadata, testImages);
     config.collections = { ...originalCollections, order: [[204, 203]], useStaticCoverData: false };
     config.component = {
       ...originalComponent,
@@ -58,9 +72,36 @@ describe('ContentGridComponent collection covers', () => {
 
   afterEach(() => {
     TestBed.inject(HttpTestingController).verify();
+    config.articles = originalArticles;
+    config.ebooks = originalEbooks;
     config.collections = originalCollections;
     config.component = originalComponent;
     Object.assign(collectionCovers, originalCovers);
+    for (const path of Object.keys(testImages)) {
+      Reflect.deleteProperty(imageMetadata, path);
+    }
+    Object.assign(imageMetadata, originalImages);
+  });
+
+  it('replaces the loading indicator with a list of linked cards, including items without a cover', async () => {
+    const fixture = TestBed.createComponent(ContentGridComponent);
+    const http = TestBed.inject(HttpTestingController);
+    const element: HTMLElement = fixture.nativeElement;
+    fixture.detectChanges();
+
+    expect(element.querySelector('ion-spinner')).not.toBeNull();
+    expect(element.querySelector('ul')).toBeNull();
+
+    http.expectOne(`${endpoint}sv-08-203`).flush({ content: 'No cover image' });
+    http.expectOne(`${endpoint}sv-08-204`).flush({ content: '![Second](assets/second.jpg)' });
+    await fixture.whenStable();
+
+    expect(element.querySelector('ion-spinner')).toBeNull();
+    const cards = element.querySelectorAll('ul > li > a[href]');
+    expect(Array.from(cards, card => card.querySelector('h2')?.textContent))
+      .toEqual(['Second collection', 'First collection']);
+    expect(cards[0].querySelector('img')?.getAttribute('loading')).toBe('lazy');
+    expect(cards[1].querySelector('img')).toBeNull();
   });
 
   it('retains backend loading, configured order, filtering, and thumbnails when the flag is omitted', async () => {
@@ -79,6 +120,51 @@ describe('ContentGridComponent collection covers', () => {
       'assets/second_thumb.jpg', 'assets/first_thumb.jpg'
     ]);
     expect(images.map(image => image.alt)).toEqual(['Second', 'First']);
+  });
+
+  it('looks up local backend thumbnails without rewriting URL escapes, query strings or fragments', async () => {
+    const fixture = TestBed.createComponent(ContentGridComponent);
+    const http = TestBed.inject(HttpTestingController);
+    const path = '/assets/images/B%C3%B6cker/A%20B';
+    http.expectOne(`${endpoint}sv-08-204`).flush({ content: `![Second](${path}.webp?v=2#cover)` });
+    http.expectOne(`${endpoint}sv-08-203`).flush({ content: '![First](assets/images/bad%xx.jpg)' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const images: HTMLImageElement[] = Array.from(fixture.nativeElement.querySelectorAll('img'));
+    expect(images[0].getAttribute('src')).toBe(`${path}_thumb.webp?v=2#cover`);
+    expect(images[0].getAttribute('width')).toBe('240');
+    expect(images[0].getAttribute('height')).toBe('320');
+    // Setting src first can start a request before the browser sees loading="lazy".
+    const attributes = images[0].getAttributeNames();
+    expect(attributes.slice(0, attributes.indexOf('src'))).toEqual(expect.arrayContaining(['loading', 'width', 'height']));
+    expect(images[1].getAttribute('src')).toBe('assets/images/bad%xx_thumb.jpg');
+    expect(images[1].hasAttribute('width')).toBe(false);
+    expect(images[1].hasAttribute('height')).toBe(false);
+  });
+
+  it('lazy loads every image and uses dimensions from the final local thumbnail across all card types', async () => {
+    config.collections.useStaticCoverData = true;
+    config.articles = [{ language: 'sv', routeName: 'article1', coverURL: './assets/images/first-sv.jpg' }];
+    config.ebooks = [{ filename: 'book.pdf', coverURL: 'https://example.org/assets/images/first-sv.jpg' }];
+    config.component.contentGrid = {
+      includeArticles: true, includeEbooks: true, includeMediaCollection: true,
+      mediaCollectionCoverURL: 'assets/images/Böcker/A B.webp'
+    };
+    const fixture = TestBed.createComponent(ContentGridComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const images: HTMLImageElement[] = Array.from(fixture.nativeElement.querySelectorAll('img'));
+    expect(images.every(image => image.getAttribute('loading') === 'lazy')).toBe(true);
+    expect(images.map(image => ['src', 'width', 'height'].map(attr => image.getAttribute(attr))))
+      .toEqual([
+        ['./assets/images/first-sv_thumb.jpg', '300', '420'],
+        ['https://example.org/assets/images/first-sv_thumb.jpg', null, null],
+        ['assets/images/second-sv_thumb.jpg', null, null],
+        ['assets/images/first-sv_thumb.jpg', '300', '420'],
+        ['assets/images/Böcker/A B_thumb.webp', '240', '320']
+      ]);
   });
 
   it.each(['sv', 'fi'])('renders localized static thumbnails for %s without cover requests', async locale => {

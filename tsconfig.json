@@ -26,6 +26,10 @@
       "@guards/*": [
         "./src/app/guards/*"
       ],
+      "@image-metadata": [
+        "./src/project/data/image-metadata.generated",
+        "./src/app/models/image-metadata.models"
+      ],
       "@interceptors/*": [
         "./src/app/interceptors/*"
       ],
