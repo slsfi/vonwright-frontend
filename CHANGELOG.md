@@ -8,12 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## Unreleased
 
+
+
+## [4.3.1-production.1] – 2026-12-22
+
 ### Changed
 
-- Update to base version [`4.3.1`](https://github.com/slsfi/digital-edition-frontend-ng/releases/tag/4.3.1) from upstream, original repository.
-- Nginx: set real IP from trusted upstream proxy.
-- Disable static collection menu generation.
-- Lower SSR rate limit limit to 60 requests per minute.
+- Update to base version [`4.3.1`](https://github.com/slsfi/digital-edition-frontend-ng/releases/tag/4.3.1) from upstream, original repository. ([d231331](https://github.com/slsfi/vonwright-frontend/commit/d2313310d6cf2eb77e2dfb6fef5217efba073390))
+- Nginx: set real IP from trusted upstream proxy. ([8062223](https://github.com/slsfi/vonwright-frontend/commit/8062223611fffe95031c014ec6b0ff8633f9e99f))
+- Disable static collection menu generation. ([c10d234](https://github.com/slsfi/vonwright-frontend/commit/c10d2348404d667685725a4f9845999a63a08318))
+- Lower SSR rate limit limit to 60 requests per minute. ([b7a7a07](https://github.com/slsfi/vonwright-frontend/commit/b7a7a074191441b1572820faad488199e9f285e7))
 
 
 
@@ -2201,6 +2205,7 @@ siteLogoDimensions: {
 [1.0.1]: https://github.com/slsfi/digital-edition-frontend-ng/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/slsfi/digital-edition-frontend-ng/releases/tag/v1.0.0
 
+[4.3.1-production.1]: https://github.com/slsfi/vonwright-frontend/compare/4.2.3-production.1...4.3.1-production.1
 [4.2.3-production.1]: https://github.com/slsfi/vonwright-frontend/compare/4.2.1-production.1...4.2.3-production.1
 [4.2.1-production.1]: https://github.com/slsfi/vonwright-frontend/compare/4.1.0-production.1...4.2.1-production.1
 [4.1.0-production.1]: https://github.com/slsfi/vonwright-frontend/compare/4.0.0-production.1...4.1.0-production.1

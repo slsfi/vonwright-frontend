@@ -15,7 +15,7 @@ services:
       dockerfile: Dockerfile
     environment:
       SSR_RATE_LIMIT_LIMIT: "60"
-    image: ghcr.io/slsfi/vonwright-frontend:4.2.3-production.1
+    image: ghcr.io/slsfi/vonwright-frontend:4.3.1-production.1
     restart: unless-stopped
     volumes:
       - browser-static:/digital-edition-frontend-ng/dist/app/browser
